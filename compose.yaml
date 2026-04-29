@@ -1,0 +1,7 @@
+﻿services:
+  desafiomyde:
+    image: desafiomyde
+    build:
+      context: .
+      dockerfile: Dockerfile
+

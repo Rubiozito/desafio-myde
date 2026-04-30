@@ -22,4 +22,12 @@
         <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.9.0" />
     </ItemGroup>
 
+    <!-- Exclude test project files from the main compilation -->
+    <ItemGroup>
+        <Compile Remove="desafioMyde.Tests/**" />
+        <Content Remove="desafioMyde.Tests/**" />
+        <EmbeddedResource Remove="desafioMyde.Tests/**" />
+        <None Remove="desafioMyde.Tests/**" />
+    </ItemGroup>
+
 </Project>

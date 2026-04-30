@@ -1,6 +1,101 @@
-@desafioMyde_HostAddress = http://localhost:5112
+@host = http://localhost:8000
 
-GET {{desafioMyde_HostAddress}}/weatherforecast/
-Accept: application/json
+### ══════════════════════════════════════════════════════
+### PASSO 1 — Login (obter JWT)
+### Credenciais: admin@alpha.com / Password@123
+### ══════════════════════════════════════════════════════
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@alpha.com",
+  "password": "Password@123"
+}
 
 ###
+
+### ══════════════════════════════════════════════════════
+### PASSO 2 — Cadastrar um cliente
+### Retorna: 201 Created + body com o ID do cliente
+### ══════════════════════════════════════════════════════
+# @name createClient
+POST {{host}}/api/clients
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.accessToken}}
+
+{
+  "name": "João da Silva",
+  "cpf": "12345678901",
+  "birthDate": "1990-05-15",
+  "phone": "11999999999"
+}
+
+###
+
+### ══════════════════════════════════════════════════════
+### PASSO 3 — Solicitar SIMULAÇÃO de crédito (assíncrono)
+### Retorna: 202 Accepted + proposal com status "Pending"
+### O ProposalWorker processa via SQS → chama MockBank
+### MockBank responde via webhook → status vira "Simulated"
+### ══════════════════════════════════════════════════════
+# @name simulate
+POST {{host}}/api/proposals/simulate
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.accessToken}}
+
+{
+  "clientId": "{{createClient.response.body.id}}",
+  "amount": 5000,
+  "installments": 12
+}
+
+###
+
+### ══════════════════════════════════════════════════════
+### PASSO 4 — Consultar status da proposta
+### Aguardar ~5s para o MockBank processar
+### Status esperado: "Simulated" com interestRate e installmentValue
+### ══════════════════════════════════════════════════════
+GET {{host}}/api/proposals/{{simulate.response.body.id}}
+Authorization: Bearer {{login.response.body.accessToken}}
+
+###
+
+### ══════════════════════════════════════════════════════
+### PASSO 5 — INCLUIR proposta no banco (requer status Simulated)
+### Retorna: 202 Accepted + proposal com status "Pending"
+### O Worker envia para o banco via /api/incluir
+### Banco retorna via webhook → status vira "Approved"
+### ══════════════════════════════════════════════════════
+# @name submit
+POST {{host}}/api/proposals/{{simulate.response.body.id}}/submit
+Authorization: Bearer {{login.response.body.accessToken}}
+
+###
+
+### ══════════════════════════════════════════════════════
+### PASSO 6 — Consultar status final da proposta
+### Status esperado: "Approved"
+### ══════════════════════════════════════════════════════
+GET {{host}}/api/proposals/{{simulate.response.body.id}}
+Authorization: Bearer {{login.response.body.accessToken}}
+
+###
+
+### ══════════════════════════════════════════════════════
+### AUXILIAR — Listar todas as propostas do tenant
+### ══════════════════════════════════════════════════════
+GET {{host}}/api/proposals
+Authorization: Bearer {{login.response.body.accessToken}}
+
+###
+
+### ══════════════════════════════════════════════════════
+### AUXILIAR — Listar clientes do tenant
+### ══════════════════════════════════════════════════════
+GET {{host}}/api/clients
+Authorization: Bearer {{login.response.body.accessToken}}
+
+###
+

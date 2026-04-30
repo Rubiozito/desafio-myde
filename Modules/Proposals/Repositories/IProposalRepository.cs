@@ -6,6 +6,7 @@ namespace desafioMyde.Modules.Proposals.Repositories;
 public interface IProposalRepository
 {
     Task<Proposal?> GetByIdAsync(Guid id, Guid tenantId);
+    Task<Proposal?> GetByIdWithClientAsync(Guid id);
     Task<Proposal?> GetByExternalProtocolAsync(string protocol);
     Task<(IEnumerable<Proposal> Items, int TotalCount)> GetPagedAsync(
         Guid tenantId, ProposalStatus? status, ProposalType? type, Guid? clientId, int page, int pageSize);

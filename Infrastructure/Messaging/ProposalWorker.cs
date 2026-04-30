@@ -13,7 +13,8 @@ namespace desafioMyde.Infrastructure.Messaging;
 
 /// <summary>
 /// Background worker that polls SQS and calls the Mock Bank for each proposal job.
-/// On failure the message becomes visible again after the visibility timeout → automatic retry.
+/// On error the message is NOT deleted → SQS redelivers after VisibilityTimeout (60s).
+/// After 3 failures the DLQ receives the message automatically (RedrivePolicy).
 /// </summary>
 public class ProposalWorker(
     IAmazonSQS sqsClient,
@@ -26,21 +27,29 @@ public class ProposalWorker(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        logger.LogInformation("ProposalWorker started.");
+        logger.LogInformation("ProposalWorker started. Polling {Queue}", _queueUrl);
         while (!stoppingToken.IsCancellationRequested)
         {
-            var response = await sqsClient.ReceiveMessageAsync(new ReceiveMessageRequest
+            try
             {
-                QueueUrl = _queueUrl,
-                MaxNumberOfMessages = 5,
-                WaitTimeSeconds = 10 // long polling
-            }, stoppingToken);
+                var response = await sqsClient.ReceiveMessageAsync(new ReceiveMessageRequest
+                {
+                    QueueUrl            = _queueUrl,
+                    MaxNumberOfMessages = 5,
+                    WaitTimeSeconds     = 10  // long polling — reduces cost and latency
+                }, stoppingToken);
 
-            foreach (var message in response.Messages)
+                foreach (var message in response.Messages)
+                    await ProcessMessageAsync(message, stoppingToken);
+            }
+            catch (OperationCanceledException) { break; }
+            catch (Exception ex)
             {
-                await ProcessMessageAsync(message, stoppingToken);
+                logger.LogError(ex, "Unhandled error in polling loop. Retrying in 5s.");
+                await Task.Delay(5_000, stoppingToken);
             }
         }
+        logger.LogInformation("ProposalWorker stopped.");
     }
 
     private async Task ProcessMessageAsync(Message message, CancellationToken ct)
@@ -50,38 +59,53 @@ public class ProposalWorker(
             var payload = JsonSerializer.Deserialize<SqsJobPayload>(message.Body)
                 ?? throw new InvalidOperationException("Invalid message payload.");
 
-            using var scope = scopeFactory.CreateScope();
-            var repository  = scope.ServiceProvider.GetRequiredService<IProposalRepository>();
-            var bankClient  = scope.ServiceProvider.GetRequiredService<IMockBankClient>();
+            logger.LogInformation(
+                "Processing SQS message {MsgId} | ProposalId={Id} | Job={Job}",
+                message.MessageId, payload.ProposalId, payload.JobType);
 
-            // Mark as processing
-            var proposal = await repository.GetByExternalProtocolAsync(payload.ProposalId.ToString())
-                ?? await repository.GetByIdAsync(payload.ProposalId, Guid.Empty); // fallback
+            using var scope    = scopeFactory.CreateScope();
+            var repository     = scope.ServiceProvider.GetRequiredService<IProposalRepository>();
+            var bankClient     = scope.ServiceProvider.GetRequiredService<IMockBankClient>();
 
+            // Load proposal and its Client (needed by MockBankClient for CPF/name/phone)
+            var proposal = await repository.GetByIdWithClientAsync(payload.ProposalId);
             if (proposal is null)
             {
-                logger.LogWarning("Proposal {Id} not found. Skipping.", payload.ProposalId);
-                await DeleteMessageAsync(message.ReceiptHandle);
+                logger.LogWarning("Proposal {Id} not found — skipping.", payload.ProposalId);
+                await DeleteMessageAsync(message.ReceiptHandle);  // nothing to retry
                 return;
             }
 
-            proposal.Status = ProposalStatus.Processing;
+            // Mark as processing
+            proposal.Status    = ProposalStatus.Processing;
+            proposal.UpdatedAt = DateTime.UtcNow;
             await repository.UpdateAsync(proposal);
             await repository.SaveChangesAsync();
 
-            // Call Mock Bank
+            // Call Mock Bank asynchronously — result comes back via webhook
             if (payload.JobType == "simulate")
                 await bankClient.SimulateAsync(proposal);
             else
                 await bankClient.SubmitAsync(proposal);
 
-            // Delete message only on success (bank returned 202)
+            // Persist the ExternalProtocol that was set by SimulateAsync/SubmitAsync
+            proposal.UpdatedAt = DateTime.UtcNow;
+            await repository.UpdateAsync(proposal);
+            await repository.SaveChangesAsync();
+
+            // Only delete on success — bank acknowledged the request (202)
             await DeleteMessageAsync(message.ReceiptHandle);
+
+            logger.LogInformation(
+                "Proposal {Id} sent to bank. Protocol={Protocol}",
+                proposal.Id, proposal.ExternalProtocol);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to process SQS message {MessageId}. Will retry.", message.MessageId);
-            // Don't delete → SQS will redeliver after visibility timeout
+            logger.LogError(ex,
+                "Failed to process SQS message {MessageId}. Message will become visible again after VisibilityTimeout.",
+                message.MessageId);
+            // Do NOT delete → SQS will redeliver; after maxReceiveCount=3 it goes to DLQ
         }
     }
 
@@ -90,4 +114,3 @@ public class ProposalWorker(
 
     private record SqsJobPayload(Guid ProposalId, string JobType);
 }
-

@@ -10,6 +10,11 @@ public class ProposalRepository(AppDbContext db) : IProposalRepository
     public async Task<Proposal?> GetByIdAsync(Guid id, Guid tenantId) =>
         await db.Proposals.FirstOrDefaultAsync(p => p.Id == id && (tenantId == Guid.Empty || p.TenantId == tenantId));
 
+    public async Task<Proposal?> GetByIdWithClientAsync(Guid id) =>
+        await db.Proposals
+            .Include(p => p.Client)
+            .FirstOrDefaultAsync(p => p.Id == id);
+
     public async Task<Proposal?> GetByExternalProtocolAsync(string protocol) =>
         await db.Proposals.Include(p => p.Client).FirstOrDefaultAsync(p => p.ExternalProtocol == protocol);
 

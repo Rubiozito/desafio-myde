@@ -1,7 +1,85 @@
 ﻿services:
-  desafiomyde:
-    image: desafiomyde
+  # ──────────────────────────────────────────────
+  # PostgreSQL — Banco de dados principal
+  # ──────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: teste-tecnico-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: teste_tecnico
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────────
+  # LocalStack — Simula AWS SQS
+  # ──────────────────────────────────────────────
+  localstack:
+    image: localstack/localstack:3.0
+    container_name: teste-tecnico-localstack
+    environment:
+      SERVICES: sqs
+      DEFAULT_REGION: us-east-1
+    ports:
+      - "4566:4566"
+    volumes:
+      - ./localstack-init:/etc/localstack/init/ready.d
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────────
+  # Mock Bank Server — API bancária simulada
+  # ──────────────────────────────────────────────
+  mock-bank:
+    build:
+      context: ./mock-bank-server
+    container_name: teste-tecnico-mock-bank
+    environment:
+      WEBHOOK_CALLBACK_URL: "http://host.docker.internal:8000/api/webhooks/bank-callback"
+      PROCESSING_DELAY_MIN: "2"
+      PROCESSING_DELAY_MAX: "5"
+      ERROR_RATE: "0.1"
+    ports:
+      - "8001:8001"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # ──────────────────────────────────────────────
+  # desafioMyde API — nossa aplicação .NET
+  # ──────────────────────────────────────────────
+  api:
     build:
       context: .
       dockerfile: Dockerfile
+    container_name: teste-tecnico-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=teste_tecnico;Username=postgres;Password=postgres"
+      Jwt__Secret: "change-me-to-a-long-random-secret-key-minimum-32-chars"
+      Sqs__ServiceUrl: "http://localstack:4566"
+      Sqs__QueueUrl: "http://localstack:4566/000000000000/proposal-processing-queue"
+      Sqs__DlqUrl: "http://localstack:4566/000000000000/proposal-processing-dlq"
+      MockBank__BaseUrl: "http://mock-bank:8001"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
+volumes:
+  pgdata:

@@ -26,8 +26,8 @@ public static class DatabaseSeeder
 
         await db.Tenants.AddRangeAsync(tenant1, tenant2);
 
-        // BCrypt hash of "Password@123" — replace with BCrypt.Net-Next call in real implementation
-        const string passwordHash = "$2a$11$placeholder_replace_with_real_bcrypt_hash_here_xxxx";
+        // BCrypt hash of "Password@123"
+        var passwordHash = BCrypt.Net.BCrypt.HashPassword("Password@123", workFactor: 11);
 
         var user1 = new User
         {

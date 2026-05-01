@@ -87,5 +87,39 @@ public class WebhookServiceTests
         proposal.Status.Should().Be(ProposalStatus.SimulationFailed);
         _repo.Verify(r => r.SaveChangesAsync(), Times.Once);
     }
+
+
+    [Fact]
+    public async Task ProcessBankCallbackAsync_WhenAlreadyInTargetStatus_ShouldBeNoOp()
+    {
+        // Proposal is already Simulated — same callback delivered twice, must be a no-op
+        var proposal = new Proposal { Id = Guid.NewGuid(), Status = ProposalStatus.Simulated, ExternalProtocol = "MOCK-DUP-001" };
+        _repo.Setup(r => r.GetByExternalProtocolAsync("MOCK-DUP-001")).ReturnsAsync(proposal);
+
+        await _sut.ProcessBankCallbackAsync(new BankCallbackRequest("MOCK-DUP-001", "simulation_completed", "approved", null));
+
+        proposal.Status.Should().Be(ProposalStatus.Simulated); // unchanged
+        _repo.Verify(r => r.UpdateAsync(It.IsAny<Proposal>()), Times.Never);
+        _repo.Verify(r => r.SaveChangesAsync(), Times.Never);
+    }
+
+
+    [Theory]
+    [InlineData(ProposalStatus.Approved)]
+    [InlineData(ProposalStatus.Rejected)]
+    [InlineData(ProposalStatus.Cancelled)]
+    public async Task ProcessBankCallbackAsync_WhenProposalIsInTerminalState_ShouldBeNoOp(ProposalStatus terminalStatus)
+    {
+        var proposal = new Proposal { Id = Guid.NewGuid(), Status = terminalStatus, ExternalProtocol = "MOCK-TERM-001" };
+        _repo.Setup(r => r.GetByExternalProtocolAsync("MOCK-TERM-001")).ReturnsAsync(proposal);
+
+        // Attempt to overwrite a terminal status with any event
+        await _sut.ProcessBankCallbackAsync(
+            new BankCallbackRequest("MOCK-TERM-001", "simulation_completed", "approved", null));
+
+        proposal.Status.Should().Be(terminalStatus); // unchanged
+        _repo.Verify(r => r.UpdateAsync(It.IsAny<Proposal>()), Times.Never);
+        _repo.Verify(r => r.SaveChangesAsync(), Times.Never);
+    }
 }
 

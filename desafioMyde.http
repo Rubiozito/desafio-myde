@@ -17,6 +17,7 @@ Content-Type: application/json
 
 ### ══════════════════════════════════════════════════════
 ### PASSO 2 — Cadastrar um cliente
+### POST /api/clients
 ### Retorna: 201 Created + body com o ID do cliente
 ### ══════════════════════════════════════════════════════
 # @name createClient
@@ -35,6 +36,7 @@ Authorization: Bearer {{login.response.body.accessToken}}
 
 ### ══════════════════════════════════════════════════════
 ### PASSO 3 — Solicitar SIMULAÇÃO de crédito (assíncrono)
+### POST /api/proposals/simulate
 ### Retorna: 202 Accepted + proposal com status "Pending"
 ### O ProposalWorker processa via SQS → chama MockBank
 ### MockBank responde via webhook → status vira "Simulated"
@@ -53,7 +55,8 @@ Authorization: Bearer {{login.response.body.accessToken}}
 ###
 
 ### ══════════════════════════════════════════════════════
-### PASSO 4 — Consultar status da proposta
+### PASSO 4 — Consultar status da simulação
+### GET /api/proposals/{id}
 ### Aguardar ~5s para o MockBank processar
 ### Status esperado: "Simulated" com interestRate e installmentValue
 ### ══════════════════════════════════════════════════════
@@ -64,6 +67,7 @@ Authorization: Bearer {{login.response.body.accessToken}}
 
 ### ══════════════════════════════════════════════════════
 ### PASSO 5 — INCLUIR proposta no banco (requer status Simulated)
+### POST /api/propostas/{id}/submit
 ### Retorna: 202 Accepted + proposal com status "Pending"
 ### O Worker envia para o banco via /api/incluir
 ### Banco retorna via webhook → status vira "Approved"
@@ -76,25 +80,85 @@ Authorization: Bearer {{login.response.body.accessToken}}
 
 ### ══════════════════════════════════════════════════════
 ### PASSO 6 — Consultar status final da proposta
+### GET /api/proposals/{id}
 ### Status esperado: "Approved"
+### Mostra: status, interestRate, installmentValue, clientName, bankResponse completo
 ### ══════════════════════════════════════════════════════
 GET {{host}}/api/proposals/{{simulate.response.body.id}}
 Authorization: Bearer {{login.response.body.accessToken}}
 
 ###
 
-### ══════════════════════════════════════════════════════
-### AUXILIAR — Listar todas as propostas do tenant
-### ══════════════════════════════════════════════════════
-GET {{host}}/api/proposals
+### ════════════════════════════════════════════════════════════════
+### ── CLIENTES ──────────────────────────────────────────────────
+### ════════════════════════════════════════════════════════════════
+
+### Listar clientes do tenant (paginado)
+### GET /api/clients?page=1&pageSize=20
+GET {{host}}/api/clients?page=1&pageSize=20
 Authorization: Bearer {{login.response.body.accessToken}}
 
 ###
 
-### ══════════════════════════════════════════════════════
-### AUXILIAR — Listar clientes do tenant
-### ══════════════════════════════════════════════════════
-GET {{host}}/api/clients
+### Buscar cliente por ID
+### GET /api/clients/{id}
+### Retorna: 200 OK com dados do cliente | 404 Not Found
+GET {{host}}/api/clients/{{createClient.response.body.id}}
+Authorization: Bearer {{login.response.body.accessToken}}
+
+###
+
+### Atualizar dados de um cliente
+### PUT /api/clients/{id}
+### Campos opcionais: name, birthDate, phone — CPF é imutável
+### Retorna: 200 OK com cliente atualizado | 404 Not Found
+PUT {{host}}/api/clients/{{createClient.response.body.id}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.accessToken}}
+
+{
+  "name": "João da Silva Atualizado",
+  "birthDate": "1990-05-15",
+  "phone": "11988887777"
+}
+
+###
+
+### ════════════════════════════════════════════════════════════════
+### ── WEBHOOKS ──────────────────────────────────────────────────
+### ════════════════════════════════════════════════════════════════
+
+### Receber callback do banco (chamado pelo MockBank automaticamente)
+### POST /api/webhooks/bank-callback
+### Sem autenticação — endpoint público (chamado por serviço externo)
+### Eventos: simulation_completed | simulation_failed | proposal_approved | proposal_rejected
+### Localiza a proposta pelo protocol, atualiza status e salva bankResponse
+POST {{host}}/api/webhooks/bank-callback
+Content-Type: application/json
+
+{
+  "protocol": "MOCK-ABC123",
+  "event": "simulation_completed",
+  "status": "approved",
+  "data": {
+    "interestRate": 1.99,
+    "installmentValue": 245.50,
+    "totalAmount": 5891.99,
+    "approvedAmount": 5000.00
+  }
+}
+
+###
+
+### ════════════════════════════════════════════════════════════════
+### ── PROPOSTAS ─────────────────────────────────────────────────
+### ════════════════════════════════════════════════════════════════
+
+### Listar propostas com filtros (paginado)
+### GET /api/proposals?status=&type=&clientId=&createdFrom=&createdTo=&page=1&pageSize=10
+### status: Pending | Processing | Simulated | SimulationFailed | Approved | Rejected | Cancelled
+### type: Simulacao | Proposta
+GET {{host}}/api/proposals?page=1&pageSize=10
 Authorization: Bearer {{login.response.body.accessToken}}
 
 ###

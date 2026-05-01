@@ -27,8 +27,8 @@ public class ClientServiceTests
     [Fact]
     public async Task CreateAsync_WhenCpfAlreadyExists_ShouldThrowInvalidOperationException()
     {
-        // Arrange
-        var request = new CreateClientRequest("João Silva", "12345678901", new DateOnly(1990, 1, 1), "11999999999");
+        // Arrange — 12345678909 is a mathematically valid CPF
+        var request = new CreateClientRequest("João Silva", "12345678909", new DateOnly(1990, 1, 1), "11999999999");
         _repositoryMock
             .Setup(r => r.ExistsByCpfAsync(request.Cpf, _tenantId))
             .ReturnsAsync(true);
@@ -41,7 +41,31 @@ public class ClientServiceTests
             .WithMessage($"*{request.Cpf}*");
     }
 
-    // ── Test 2 ────────────────────────────────────────────────────────────────
+    // ── Test 2 — CPF validation ───────────────────────────────────────────────
+
+    [Theory]
+    [InlineData("00000000000")]   // all same digits
+    [InlineData("12345678901")]   // fails check digit
+    [InlineData("99999999999")]   // all same digits
+    [InlineData("1234")]          // too short
+    [InlineData("")]              // empty
+    [InlineData("abcdefghijk")]   // non-digits
+    public async Task CreateAsync_WhenCpfIsInvalid_ShouldThrowBusinessRuleException(string invalidCpf)
+    {
+        // Arrange
+        var request = new CreateClientRequest("Test User", invalidCpf, new DateOnly(1990, 1, 1), "11999999999");
+
+        // Act
+        var act = async () => await _sut.CreateAsync(request, _tenantId, _userId);
+
+        // Assert
+        await act.Should().ThrowAsync<BusinessRuleException>()
+            .WithMessage($"*{invalidCpf}*");
+
+        _repositoryMock.Verify(r => r.ExistsByCpfAsync(It.IsAny<string>(), It.IsAny<Guid>()), Times.Never);
+    }
+
+    // ── Test 3 ────────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task CreateAsync_WhenCpfIsUnique_ShouldReturnClientResponse()

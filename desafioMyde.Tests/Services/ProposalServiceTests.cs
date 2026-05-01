@@ -1,4 +1,5 @@
-﻿using desafioMyde.Domain.Entities;
+﻿using desafioMyde.Common.Exceptions;
+using desafioMyde.Domain.Entities;
 using desafioMyde.Domain.Enums;
 using desafioMyde.Infrastructure.Messaging;
 using desafioMyde.Modules.Proposals.DTOs;
@@ -47,7 +48,7 @@ public class ProposalServiceTests
 
         var act = async () => await _sut.SubmitAsync(proposal.Id, _tenantId, _userId);
 
-        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*simulated*");
+        await act.Should().ThrowAsync<BusinessRuleException>().WithMessage("*simulated*");
         _sqs.Verify(s => s.EnqueueSubmissionAsync(It.IsAny<Guid>()), Times.Never);
     }
 

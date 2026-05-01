@@ -1,5 +1,5 @@
-﻿using desafioMyde.Domain.Entities;
-using desafioMyde.Domain.Enums;
+﻿using desafioMyde.Common.Exceptions;
+using desafioMyde.Domain.Entities;
 using desafioMyde.Modules.Clients.DTOs;
 using desafioMyde.Modules.Clients.Repositories;
 using desafioMyde.Modules.Clients.Services;
@@ -37,7 +37,7 @@ public class ClientServiceTests
         var act = async () => await _sut.CreateAsync(request, _tenantId, _userId);
 
         // Assert
-        await act.Should().ThrowAsync<InvalidOperationException>()
+        await act.Should().ThrowAsync<DuplicatedItemException>()
             .WithMessage($"*{request.Cpf}*");
     }
 

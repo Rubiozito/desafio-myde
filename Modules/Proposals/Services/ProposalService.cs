@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using desafioMyde.Common.Exceptions;
 using desafioMyde.Common.Pagination;
 using desafioMyde.Domain.Entities;
 using desafioMyde.Domain.Enums;
@@ -42,7 +43,7 @@ public class ProposalService(
         if (proposal is null) return null;
 
         if (proposal.Status != ProposalStatus.Simulated)
-            throw new InvalidOperationException("Only simulated proposals can be submitted.");
+            throw new BusinessRuleException("Only simulated proposals can be submitted.");
 
         proposal.Type = ProposalType.Proposta;
         proposal.Status = ProposalStatus.Pending;

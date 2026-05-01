@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using desafioMyde.Common.Extensions;
+using desafioMyde.Common.Middleware;
 using desafioMyde.Infrastructure.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -22,6 +23,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseMiddleware<ExceptionHandlerMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

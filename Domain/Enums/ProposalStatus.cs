@@ -1,5 +1,8 @@
-﻿namespace desafioMyde.Domain.Enums;
+﻿using System.Text.Json.Serialization;
 
+namespace desafioMyde.Domain.Enums;
+
+[JsonConverter(typeof(JsonStringEnumConverter<ProposalStatus>))]
 public enum ProposalStatus
 {
     Pending,
@@ -11,4 +14,3 @@ public enum ProposalStatus
     Rejected,
     Cancelled
 }
-

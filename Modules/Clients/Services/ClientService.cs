@@ -1,4 +1,5 @@
-﻿using desafioMyde.Common.Pagination;
+﻿using desafioMyde.Common.Exceptions;
+using desafioMyde.Common.Pagination;
 using desafioMyde.Domain.Entities;
 using desafioMyde.Modules.Clients.DTOs;
 using desafioMyde.Modules.Clients.Repositories;
@@ -10,7 +11,7 @@ public class ClientService(IClientRepository repository) : IClientService
     public async Task<ClientResponse> CreateAsync(CreateClientRequest request, Guid tenantId, Guid userId)
     {
         if (await repository.ExistsByCpfAsync(request.Cpf, tenantId))
-            throw new InvalidOperationException($"CPF '{request.Cpf}' already registered for this tenant.");
+            throw new DuplicatedItemException($"CPF '{request.Cpf}' already registered for this tenant.");
 
         var client = new Client
         {

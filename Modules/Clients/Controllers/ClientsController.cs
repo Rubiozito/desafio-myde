@@ -1,14 +1,17 @@
 ﻿using desafioMyde.Common.Extensions;
+using desafioMyde.Common.RateLimiting;
 using desafioMyde.Modules.Clients.DTOs;
 using desafioMyde.Modules.Clients.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace desafioMyde.Modules.Clients.Controllers;
 
 [ApiController]
 [Route("api/clients")]
 [Authorize]
+[EnableRateLimiting(RateLimitPolicies.Api)]
 public class ClientsController(IClientService clientService) : ControllerBase
 {
     /// <summary>Register a new client for the current tenant.</summary>

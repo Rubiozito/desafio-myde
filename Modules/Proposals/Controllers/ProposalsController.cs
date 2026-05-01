@@ -1,14 +1,17 @@
 ﻿using desafioMyde.Common.Extensions;
+using desafioMyde.Common.RateLimiting;
 using desafioMyde.Modules.Proposals.DTOs;
 using desafioMyde.Modules.Proposals.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace desafioMyde.Modules.Proposals.Controllers;
 
 [ApiController]
 [Route("api/proposals")]
 [Authorize]
+[EnableRateLimiting(RateLimitPolicies.Api)]
 public class ProposalsController(IProposalService proposalService) : ControllerBase
 {
     /// <summary>Request a credit simulation (async — returns 202).</summary>

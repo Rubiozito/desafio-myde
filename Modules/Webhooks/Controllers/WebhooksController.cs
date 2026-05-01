@@ -1,11 +1,14 @@
+using desafioMyde.Common.RateLimiting;
 using desafioMyde.Modules.Webhooks.DTOs;
 using desafioMyde.Modules.Webhooks.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace desafioMyde.Modules.Webhooks.Controllers;
 
 [ApiController]
 [Route("api/webhooks")]
+[EnableRateLimiting(RateLimitPolicies.Webhook)]
 public class WebhooksController(IWebhookService webhookService) : ControllerBase
 {
     /// <summary>

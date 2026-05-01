@@ -16,6 +16,7 @@ public record ProposalResponse(
     Guid Id,
     Guid TenantId,
     Guid ClientId,
+    string? ClientName,
     string? ExternalProtocol,
     ProposalType Type,
     decimal Amount,
@@ -23,6 +24,7 @@ public record ProposalResponse(
     decimal? InterestRate,
     decimal? InstallmentValue,
     ProposalStatus Status,
+    object? BankResponse,
     DateTime CreatedAt,
     DateTime UpdatedAt
 );
@@ -33,6 +35,8 @@ public record ProposalFilterRequest(
     ProposalStatus? Status = null,
     ProposalType? Type = null,
     Guid? ClientId = null,
+    DateTime? CreatedFrom = null,
+    DateTime? CreatedTo = null,
     int Page = 1,
     int PageSize = 20
 );

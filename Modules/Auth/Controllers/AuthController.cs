@@ -12,7 +12,6 @@ public class AuthController(IAuthService authService) : ControllerBase
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
-        // TODO: call authService.LoginAsync, return 200 or 401
         var response = await authService.LoginAsync(request);
         if (response is null)
             return Unauthorized(new { message = "Invalid credentials." });

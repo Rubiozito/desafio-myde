@@ -1,4 +1,5 @@
-﻿using desafioMyde.Common.Pagination;
+﻿using System.Text.Json;
+using desafioMyde.Common.Pagination;
 using desafioMyde.Domain.Entities;
 using desafioMyde.Domain.Enums;
 using desafioMyde.Infrastructure.Messaging;
@@ -59,7 +60,8 @@ public class ProposalService(
     public async Task<PagedResult<ProposalResponse>> GetAllAsync(ProposalFilterRequest filter, Guid tenantId)
     {
         var (items, total) = await repository.GetPagedAsync(
-            tenantId, filter.Status, filter.Type, filter.ClientId, filter.Page, filter.PageSize);
+            tenantId, filter.Status, filter.Type, filter.ClientId,
+            filter.CreatedFrom, filter.CreatedTo, filter.Page, filter.PageSize);
         return new PagedResult<ProposalResponse>(items.Select(ToResponse), total, filter.Page, filter.PageSize);
     }
 
@@ -69,9 +71,23 @@ public class ProposalService(
         return proposal is null ? null : ToResponse(proposal);
     }
 
-    private static ProposalResponse ToResponse(Proposal p) =>
-        new(p.Id, p.TenantId, p.ClientId, p.ExternalProtocol, p.Type,
-            p.Amount, p.Installments, p.InterestRate, p.InstallmentValue,
-            p.Status, p.CreatedAt, p.UpdatedAt);
+    private static ProposalResponse ToResponse(Proposal p)
+    {
+        object? bankResponse = null;
+        if (p.BankResponse is not null)
+        {
+            try { bankResponse = JsonSerializer.Deserialize<object>(p.BankResponse); }
+            catch { bankResponse = p.BankResponse; }
+        }
+
+        return new ProposalResponse(
+            p.Id, p.TenantId, p.ClientId,
+            p.Client?.Name,
+            p.ExternalProtocol,
+            p.Type, p.Amount, p.Installments,
+            p.InterestRate, p.InstallmentValue,
+            p.Status, bankResponse,
+            p.CreatedAt, p.UpdatedAt);
+    }
 }
 

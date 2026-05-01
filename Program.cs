@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using desafioMyde.Common.Extensions;
 using desafioMyde.Infrastructure.Data;
 
@@ -5,7 +6,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers()
     .AddJsonOptions(opts =>
-        opts.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
+        opts.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 
 builder.Services.AddDatabase(builder.Configuration);

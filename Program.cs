@@ -1,15 +1,17 @@
 using System.Text.Json.Serialization;
 using desafioMyde.Common.Extensions;
 using desafioMyde.Common.Middleware;
+using desafioMyde.Common.OpenApi;
 using desafioMyde.Infrastructure.Data;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers()
     .AddJsonOptions(opts =>
         opts.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-builder.Services.AddOpenApi();
 
+builder.Services.AddCustomOpenApi();
 builder.Services.AddDatabase(builder.Configuration);
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddApplicationServices();
@@ -18,9 +20,13 @@ builder.Services.AddRateLimiting();
 
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
+// OpenAPI spec always available; Scalar UI only in non-production environments
+app.MapOpenApi();
+if (!app.Environment.IsProduction())
 {
-    app.MapOpenApi();
+    app.MapScalarApiReference(opts => opts
+        .WithTitle("desafioMyde API")
+        .WithDefaultHttpClient(ScalarTarget.CSharp, ScalarClient.HttpClient));
 }
 
 app.UseHttpsRedirection();

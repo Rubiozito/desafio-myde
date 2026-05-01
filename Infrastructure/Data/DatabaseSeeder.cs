@@ -17,7 +17,12 @@ public static class DatabaseSeeder
         using var scope = app.ApplicationServices.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        await db.Database.MigrateAsync();
+        // MigrateAsync only works for relational providers (PostgreSQL).
+        // InMemory (used in integration tests) uses EnsureCreated instead.
+        if (db.Database.IsRelational())
+            await db.Database.MigrateAsync();
+        else
+            await db.Database.EnsureCreatedAsync();
 
         if (await db.Tenants.AnyAsync()) return; // Already seeded
 
